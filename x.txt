@@ -1,0 +1,66 @@
+local Rs = game.ReplicatedStorage
+local Event = Rs:WaitForChild("Event"):WaitForChild("chatbridge")
+local TextService = game:GetService("TextService")
+local Players = game:GetService("Players")
+local Frame = script.Parent
+local TextBoxFrame = Frame.textbox
+local TextBox = TextBoxFrame.TextBoxmain
+local ScrollFrame = Frame.ScrollingFrame
+local TemplateLine = script:WaitForChild("Textline")
+local playerColors = {}
+
+local EncryptionKey = "HDX92KLP47QZ"
+
+local function decryptText(encrypted)
+	local decrypted = {}
+	local keyLen = #EncryptionKey
+	for i = 1, #encrypted do
+		local char = string.byte(encrypted, i)
+		local keyChar = string.byte(EncryptionKey, ((i - 1) % keyLen) + 1)
+		decrypted[i] = string.char(bit32.bxor(char, keyChar))
+	end
+	return table.concat(decrypted)
+end
+
+local function formatText(text)
+	text = text or ""
+	text = text:gsub("[%c]", " ")
+	text = text:gsub("%s+", " ")
+	text = text:match("^%s*(.-)%s*$") or ""
+	return text
+end
+
+local function getPlayerColor(player)
+	return Color3.fromRGB(128, 128, 128)
+end
+
+local function getTextSize(text, font, textSize, maxWidth)
+	local size = TextService:GetTextSize(text, textSize, font, Vector2.new(maxWidth, math.huge))
+	return size
+end
+
+local allLines = {}
+
+Event.OnClientEvent:Connect(function(player, encryptedChat)
+	local chat = decryptText(encryptedChat)
+
+	local TextLine = TemplateLine:Clone()
+	TextLine.Parent = ScrollFrame
+	TextLine.Visible = true
+	local colorHex = string.format("#%02X%02X%02X", 
+		math.floor(getPlayerColor(player).R * 255), 
+		math.floor(getPlayerColor(player).G * 255), 
+		math.floor(getPlayerColor(player).B * 255)
+	)
+	TextLine.RichText = true
+	TextLine.Text = string.format('<font color="%s">%s</font> %s ', colorHex, player.DisplayName, formatText(chat))
+	local height = getTextSize(TextLine.Text, TextLine.Font, TextLine.TextSize, ScrollFrame.AbsoluteSize.X).Y + 5
+	TextLine.Size = UDim2.new(1, 0, 0, height)
+	table.insert(allLines, TextLine)
+	local totalHeight = 0
+	for _, line in ipairs(allLines) do
+		totalHeight = totalHeight + line.Size.Y.Offset
+	end
+	ScrollFrame.CanvasSize = UDim2.new(0, 0, 0, totalHeight)
+	ScrollFrame.CanvasPosition = Vector2.new(0, totalHeight)
+end)
